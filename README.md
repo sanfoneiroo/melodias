@@ -1,90 +1,142 @@
 # Sistema de Alarmes Sonoros com Buzzer (Arduino / ESP32)
 
+# Sistema de Alarmes Sonoros com Buzzer  
+*(Arduino / ESP32)*
+
+---
+
 ## Proposta do projeto
 
-Este projeto foi desenvolvido para resolver a necessidade de **alertas sonoros claros, reconhecíveis e confiáveis** em um dispositivo de monitoramento de rede.  
-O objetivo não era apenas “emitir bipes”, mas criar **melodias curtas, memoráveis e com caráter tecnológico**, capazes de comunicar estados do sistema (alerta, erro, atenção, evento crítico etc.).
+Este projeto foi desenvolvido para atender à necessidade de **alertas sonoros claros, reconhecíveis e confiáveis** em dispositivos embarcados, especialmente em sistemas de monitoramento e automação.
+
+O objetivo não era apenas gerar bipes, mas criar **melodias curtas, memoráveis e com caráter tecnológico**, capazes de comunicar diferentes estados do sistema (atenção, erro, evento crítico, confirmação etc.).
 
 Além disso, o sistema precisava permitir:
-- Ajuste musical fino (andamento, ritmo, articulação)
-- Facilidade de criação e teste de novas melodias
-- Implementação simples em firmwares maiores, sem custo de processamento extra
+- Controle musical preciso (ritmo, duração, articulação)
+- Facilidade de criação e manutenção das melodias
+- Integração simples em firmwares maiores
+- Funcionamento confiável mesmo em limitações de hardware
 
 ---
 
-## Abordagem adotada
+## Arquitetura geral da solução
 
-Para atender esses requisitos, o desenvolvimento foi dividido em **duas etapas complementares**, cada uma com um código específico.
+Para equilibrar **qualidade musical**, **clareza de código** e **viabilidade embarcada**, o projeto foi estruturado em **três versões complementares de código**, cada uma com um papel específico no desenvolvimento.
 
----
-
-## Etapa 1 — Código musical e escalável (composição e teste)
-
-Na primeira etapa foi criado um **motor musical simples**, baseado em conceitos musicais tradicionais:
-- BPM (andamento)
-- Figuras rítmicas (colcheia, semínima, mínima, pontuada)
-- Pausas musicais (REST)
-
-Nesse modelo, cada melodia é descrita por:
-- Um array de **notas**
-- Um array de **durações**
-- Uma função genérica que interpreta esses dados e executa o som no buzzer
-
-### Vantagens dessa abordagem
-- Facilita a **composição e revisão musical**
-- Permite alterar andamento global apenas mudando o BPM
-- Mantém o código legível para quem pensa musicalmente
-- Ideal para experimentar frases, explicar escolhas musicais e validar o resultado sonoro no hardware
-
-Esse código foi usado como **ambiente de criação e validação**, garantindo que as melodias soassem corretamente antes de serem incorporadas ao produto final.
+Essas versões não competem entre si — elas se complementam.
 
 ---
 
-## Etapa 2 — Código simplificado para firmware final
+## Versão 1 — Engine musical (composição e validação)
 
-Após validar as melodias, foi criada uma segunda versão do código, pensada exclusivamente para **integração em um firmware maior**.
+Esta versão funciona como um **ambiente de composição musical** dentro do microcontrolador.
 
-Nessa versão:
-- Cada melodia virou uma função independente (`melodia1()`, `melodia2()` etc.)
-- As notas são chamadas diretamente com `tone(frequência, duração)`
-- As pausas são feitas com `delay()`
-- Não há cálculo de BPM, figuras rítmicas ou arrays
+### Características
+- Controle global de andamento (BPM)
+- Uso de figuras rítmicas musicais (colcheia, semínima, mínima, pontuada)
+- Suporte a pausas musicais (REST)
+- Melodias descritas por arrays de notas e durações
+- Função genérica que interpreta os dados musicais
 
-### Vantagens dessa abordagem
-- Código extremamente simples e direto
-- Zero processamento musical em tempo de execução
-- Fácil de chamar a melodia a partir de qualquer evento do sistema
-- Ideal para ambientes embarcados com outras tarefas críticas rodando em paralelo
+### Objetivo
+Essa versão foi criada para:
+- Compor melodias com precisão musical
+- Ajustar ritmo, articulação e fraseado
+- Validar o resultado sonoro diretamente no hardware
+- Facilitar comunicação musical entre desenvolvedor e cliente
 
-Essa versão é a **indicada para uso em produção**, enquanto a primeira serve como base criativa e de manutenção futura.
+Ela **não é pensada para produção**, mas sim como uma ferramenta de criação, teste e manutenção futura.
 
 ---
+
+## Versão 2 — Código clean (implementação final)
+
+Após validar as melodias na engine musical, foi criada uma versão **simplificada e direta**, pensada para uso em firmwares maiores.
+
+### Características
+- Cada melodia é uma função independente (`melodia1()`, `melodia2()`, etc.)
+- Chamadas diretas a `tone(frequência, duração)`
+- Pausas feitas apenas com `delay()`
+- Nenhum cálculo musical em tempo de execução
+- Zero uso de arrays ou lógica interpretativa
+
+### Objetivo
+Essa versão é a **indicada para produção**, pois:
+- É extremamente simples
+- Fácil de integrar a eventos do sistema
+- Reduz complexidade e risco
+- Mantém fidelidade total às melodias já aprovadas
+
+A versão clean é o “resultado final” do trabalho feito na engine musical.
+
+---
+
+## Versão 3 — Compatibilidade com GPIO sem PWM (solução por software)
+
+Em alguns projetos, o buzzer já vem **soldado na PCB em um pino que não possui suporte a PWM por hardware**.  
+Nesse cenário, o uso da função `tone()` pode gerar **frequências instáveis ou levemente distorcidas**, mesmo que o ritmo da melodia seja reconhecível.
+
+### Por que isso acontece
+
+No ESP32, a geração de frequências com `tone()` depende do subsistema de PWM (LEDC).  
+Quando o pino escolhido não suporta esse recurso, a temporização do sinal perde precisão, afetando a afinação.
+
+### Solução adotada
+
+Para resolver o problema **sem alterar o hardware**, foi implementada uma função `beep()` que gera o som **inteiramente por software**.
+
+Essa função cria manualmente uma onda quadrada, alternando o pino entre nível alto e baixo com tempos calculados a partir da frequência desejada.  
+Para o buzzer, o resultado físico é o mesmo: ele responde à periodicidade do sinal, independentemente de PWM.
+
+### Vantagens
+- Funciona em qualquer GPIO
+- Mantém a afinação correta das notas
+- Não exige mudanças na PCB
+- Compatível com as melodias já existentes
+- Ideal para alarmes sonoros curtos
+
+A única limitação é que se trata de uma solução **bloqueante**, o que é aceitável para sinais de alerta e notificações pontuais.
+
+### Uso no código
+
+Na prática, basta substituir:
+
+tone(buzzer, freq, duracao);
+
+beep(buzzer, freq, duracao);
 
 ## Melodias implementadas
 
 As melodias escolhidas priorizam reconhecimento internacional e caráter tecnológico:
 
-- **Missão Impossível**
-- **Imperial March (Star Wars)** 
-- **Nokia Theme** 
-- **O Guarani** 
+Missão Impossível
 
----
+Imperial March (Star Wars)
+
+Nokia Theme
+
+O Guarani
+
+Essas melodias funcionam como padrões auditivos claros para diferentes estados do sistema.
 
 ## Considerações de hardware
 
-Os testes iniciais de volume e clareza sonora foram feitos em **Arduino Uno**, devido à sua alimentação de 5 V, que permite excitar o buzzer com mais intensidade diretamente pelo pino.  
-Em ESP32, os pinos operam em 3,3 V, o que reduz o volume quando o buzzer é ligado diretamente. Para uso em ESP32, recomenda-se o uso de buzzer adedquado para esta tensão.
-O código permanece o mesmo — apenas o estágio de acionamento muda.
+Os testes iniciais de volume e clareza sonora foram realizados em Arduino Uno, devido à sua alimentação de 5 V, que permite excitar o buzzer com maior intensidade diretamente pelo pino.
 
----
+No ESP32, os GPIOs operam em 3,3 V, o que naturalmente reduz o volume quando o buzzer é acionado diretamente.
+Nesses casos, recomenda-se:
+Uso de buzzer adequado para 3,3 V, ou
 
 ## Conclusão
 
-Separar o projeto em:
-1. **Código musical (criação e validação)**
-2. **Código direto (implementação final)**
+A separação do projeto em três camadas:
 
-permitiu unir clareza musical, eficiência de firmware e facilidade de manutenção.  
-Essa arquitetura torna o sistema flexível para novos alarmes, sem comprometer desempenho nem legibilidade.
+Engine musical (criação e validação)
 
+Código clean (implementação final)
+
+Compatibilidade GPIO sem PWM (robustez de hardware)
+
+permitiu unir clareza musical, simplicidade de firmware e flexibilidade de integração, tornando o sistema fácil de manter, expandir e adaptar a diferentes placas e restrições físicas.
+
+Essa abordagem garante que novas melodias possam ser criadas com segurança, sem comprometer desempenho nem confiabilidade.
